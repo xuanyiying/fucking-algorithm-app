@@ -36,7 +36,7 @@ class _AlgorithmBookAppState extends State<AlgorithmBookApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '算法书',
+      title: '算法小抄',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       home: RootShell(store: widget.store, notifier: widget.notifier),
     );

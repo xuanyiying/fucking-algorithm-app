@@ -115,8 +115,10 @@ RewriteResult rewriteImages(String md) {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return m.group(0)!;
     }
-    if (!url.startsWith('../pictures/')) return m.group(0)!;
-    final rel = _decodePercentEscapes(url.substring('../'.length)).replaceAll(r'\', '/');
+    // 同时处理 ../pictures/ (正斜杠) 和 ..\pictures\ (反斜杠 Windows 风格)
+    final normalized = url.replaceAll(r'\', '/');
+    if (!normalized.startsWith('../pictures/')) return m.group(0)!;
+    final rel = _decodePercentEscapes(normalized.substring('../'.length));
     images.add(rel);
     return '![$alt](assets/$rel)';
   });

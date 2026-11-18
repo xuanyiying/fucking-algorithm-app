@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:algorithm_book_app/data/library_notifier.dart';
 import 'package:algorithm_book_app/ui/catalog/catalog_page.dart';
-import 'package:algorithm_book_app/ui/catalog/chapter_page.dart';
 import 'widget_fake_store.dart';
 
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -26,8 +25,7 @@ void main() {
         host(CatalogPage(bundle: bundle, store: store, notifier: notifier)));
     await tester.pumpAndSettle();
     expect(find.text('核心套路篇'), findsOneWidget);
-    expect(find.text('2 篇'), findsOneWidget);
-    expect(find.byType(ChapterPage), findsNothing);
+    expect(find.textContaining('2 篇'), findsOneWidget);
   });
 
   testWidgets('有阅读记录时显示继续阅读卡片', (tester) async {
@@ -40,16 +38,19 @@ void main() {
     expect(find.textContaining('40%'), findsOneWidget);
   });
 
-  testWidgets('章节页显示已读标记，点击文章进入阅读页', (tester) async {
+  testWidgets('目录树原地展开章节，点击文章进入阅读页', (tester) async {
     final chapters = await loadTestChapters();
     await store.saveProgress(chapters.first.articles.first.id, 1.0, true);
-    await tester.pumpWidget(host(ChapterPage(
-        chapter: chapters.first,
-        bundle: bundle,
-        store: store,
-        notifier: notifier)));
+    await tester.pumpWidget(
+        host(CatalogPage(bundle: bundle, store: store, notifier: notifier)));
+    await tester.pumpAndSettle();
+    // 展开前不显示文章，点击章节标题原地展开
+    expect(find.text('动态规划框架'), findsNothing);
+    expect(find.byIcon(Icons.check_circle), findsNothing);
+    await tester.tap(find.text('核心套路篇'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    // 点击文章进入阅读页
     await tester.tap(find.text('动态规划框架'));
     await tester.pumpAndSettle();
     expect(find.textContaining('正文'), findsWidgets);

@@ -22,10 +22,12 @@ Future<void> main(List<String> args) async {
   }
   final contentDir = Directory('$appRoot/assets/content');
   final picturesDir = Directory('$appRoot/assets/pictures');
+  final picturesAutoDir = Directory('$appRoot/assets/pictures_auto');
   if (contentDir.existsSync()) contentDir.deleteSync(recursive: true);
   if (picturesDir.existsSync()) picturesDir.deleteSync(recursive: true);
+  if (picturesAutoDir.existsSync()) picturesAutoDir.deleteSync(recursive: true);
   contentDir.createSync(recursive: true);
-  picturesDir.createSync(recursive: true);
+  picturesAutoDir.createSync(recursive: true);
 
   final chapterDirs = repo
       .listSync()
@@ -43,6 +45,7 @@ Future<void> main(List<String> args) async {
   final allImages = <String>{};
   final chaptersJson = <Map<String, dynamic>>[];
   final contentFiles = <String>[];
+  final pendingArticles = <(File article, String markdown)>[];
   var articleCount = 0;
 
   for (final e in chapterDirs) {
@@ -76,8 +79,7 @@ Future<void> main(List<String> args) async {
       allImages.addAll(rewritten.images);
       final articleId = '${e.name}/$name';
       final outFile = File('${contentDir.path}/$articleId');
-      outFile.createSync(recursive: true);
-      outFile.writeAsStringSync(rewritten.markdown);
+      pendingArticles.add((outFile, rewritten.markdown));
       contentFiles.add('assets/content/$articleId');
       articlesJson.add({
         'order': meta.order,
@@ -95,17 +97,50 @@ Future<void> main(List<String> args) async {
     });
   }
 
-  final imageFiles = <String>[];
+  // 所有图片改存为纯 ASCII 哈希文件名：中文 asset 路径在部分安卓设备上
+  // 无法加载（正文 markdown 却正常，疑似 framework/设备对非 ASCII zip 条目的
+  // 处理差异）。哈希化后打包、manifest、运行时三层均为 ASCII，杜绝此类问题。
+  String fnv1a64(String s) {
+    var h = 0xcbf29ce484222325;
+    for (final b in utf8.encode(s)) {
+      h ^= b;
+      h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(16, '0');
+  }
+
+  final renameMap = <String, String>{};
   for (final rel in allImages) {
-    final src = File('${repo.path}/$rel');
+    final dot = rel.lastIndexOf('.');
+    final ext = dot >= 0 ? rel.substring(dot) : '';
+    renameMap[rel] = 'pictures_auto/${fnv1a64(rel)}$ext';
+  }
+
+  // markdown 中的图片引用同步改为哈希路径（限定在 (assets/...) 内，避免误替换）
+  final finalArticles = <(File article, String markdown)>[];
+  for (final (outFile, markdown) in pendingArticles) {
+    var out = markdown;
+    renameMap.forEach((rel, safe) {
+      out = out.replaceAll('(assets/$rel)', '(assets/$safe)');
+    });
+    finalArticles.add((outFile, out));
+  }
+  for (final (outFile, markdown) in finalArticles) {
+    outFile.createSync(recursive: true);
+    outFile.writeAsStringSync(markdown);
+  }
+
+  final imageFiles = <String>[];
+  for (final entry in renameMap.entries) {
+    final src = File('${repo.path}/${entry.key}');
     if (!src.existsSync()) {
-      warnings.add('图片缺失(跳过): $rel');
+      warnings.add('图片缺失(跳过): ${entry.key}');
       continue;
     }
-    final dst = File('$appRoot/assets/$rel');
+    final dst = File('$appRoot/assets/${entry.value}');
     dst.createSync(recursive: true);
     src.copySync(dst.path);
-    imageFiles.add('assets/$rel');
+    imageFiles.add('assets/${entry.value}');
   }
 
   File('${contentDir.path}/index.json').writeAsStringSync(
@@ -121,9 +156,11 @@ Future<void> main(List<String> args) async {
     stderr.writeln('pubspec.yaml 缺少 ASSETS-BEGIN/END 标记');
     exit(2);
   }
-  // pubspec 的 asset 路径按 URI 处理：非 ASCII 字符必须百分号编码
+  // pubspec 的 asset 路径直接使用原始 UTF-8 字符。
+  // 注意：不能用 Uri.encodeFull 百分号编码——gradle 打包会按编码名存文件，
+  // 而 AssetManifest 与运行时请求用解码名，导致 Android 上中文路径图片全部加载失败。
   final listing = [...contentFiles, ...imageFiles]
-      .map((p) => '    - ${Uri.encodeFull(p)}')
+      .map((p) => '    - $p')
       .join('\n');
   pubspec.writeAsStringSync(text.replaceRange(
       begin,
