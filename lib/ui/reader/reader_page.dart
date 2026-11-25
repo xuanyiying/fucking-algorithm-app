@@ -10,6 +10,46 @@ import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 
+/// 支持的代码语言过滤选项
+enum CodeLangFilter {
+  all('全部'),
+  java('Java'),
+  python('Python'),
+  go('Go'),
+  typescript('TypeScript');
+
+  final String label;
+  const CodeLangFilter(this.label);
+
+  /// Markdown 围栏标记到过滤枚举的映射
+  static CodeLangFilter fromFence(String fenceLabel) {
+    final lower = fenceLabel.toLowerCase().trim();
+    switch (lower) {
+      case 'java':
+        return CodeLangFilter.java;
+      case 'python':
+      case 'py':
+        return CodeLangFilter.python;
+      case 'go':
+      case 'golang':
+        return CodeLangFilter.go;
+      case 'typescript':
+      case 'ts':
+        return CodeLangFilter.typescript;
+      default:
+        return CodeLangFilter.all; // cpp/c/js/无标记 等都归入 all（不单独过滤）
+    }
+  }
+
+  /// 判断某个 fence language 标签在当前 filter 下是否可见
+  bool acceptsFence(String fenceLabel) {
+    if (this == CodeLangFilter.all) return true;
+    final fence = fromFence(fenceLabel);
+    // 非 Java/Go/TS/Python 的代码块（数学示例、伪代码等）不参与语言过滤，始终显示
+    return fence == this || fence == CodeLangFilter.all;
+  }
+}
+
 class ReaderPage extends StatefulWidget {
   final Article article;
   final AssetBundle bundle;
@@ -36,6 +76,12 @@ class ReaderPageState extends State<ReaderPage> {
   bool _isRead = false;
   bool _bookmarked = false;
   List<LeetCodeProblem> _problems = const [];
+
+  /// 原始 Markdown（未过滤）
+  String _rawMd = '';
+
+  /// 当前语言过滤，默认全部显示
+  CodeLangFilter _langFilter = CodeLangFilter.all;
 
   /// 标题锚点：内容 widget 索引 -> GlobalKey
   final _headingKeys = <int, GlobalKey>{};
@@ -77,10 +123,92 @@ class ReaderPageState extends State<ReaderPage> {
     final bookmarked = await widget.store.isBookmarked(widget.article.id);
     if (!mounted) return;
 
-    // 提取标题列表，并为标题 widget 挂上锚点 key，供目录页内定位
+    _rawMd = md;
+    _problems = extractLeetCodeLinks(md);
+    _restoring = saved;
+    _isRead = saved?.isRead ?? false;
+    _bookmarked = bookmarked;
+
+    _rebuildContent();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final max = _controller.position.maxScrollExtent;
+      final ratio = _restoring?.scrollRatio ?? 0;
+      if (ratio > 0 && max > 0) {
+        _controller.jumpTo((ratio * max).clamp(0, max));
+      }
+      _controller.addListener(_onScroll);
+    });
+  }
+
+  /// 根据当前 `_langFilter` 过滤 Markdown：不匹配的代码块替换为占位提示
+  String _applyLangFilter(String md) {
+    if (_langFilter == CodeLangFilter.all) return md;
+    final buffer = StringBuffer();
+    final lines = md.split('\n');
+    var i = 0;
+    while (i < lines.length) {
+      final line = lines[i];
+      final fenceMatch = RegExp(r'^```(\S*)').firstMatch(line);
+      if (fenceMatch != null) {
+        final fenceLabel = fenceMatch.group(1) ?? '';
+        final visible = _langFilter.acceptsFence(fenceLabel);
+        if (visible) {
+          buffer.writeln(line);
+          i++;
+          // 原样复制直到配对的 ``` 结束
+          while (i < lines.length && !RegExp(r'^```\s*$').hasMatch(lines[i])) {
+            buffer.writeln(lines[i]);
+            i++;
+          }
+          if (i < lines.length) {
+            buffer.writeln(lines[i]); // 闭合 ```
+            i++;
+          }
+        } else {
+          // 替换为占位：跳过代码块，插入提示文本
+          final targetLang = CodeLangFilter.fromFence(fenceLabel);
+          buffer.writeln(
+              '> **（已隐藏代码块）** 当前选择「${_langFilter.label}」，此段为 ${_readableLangName(targetLang)} 实现。'
+              '点击右上角语言切换可查看。\n');
+          i++;
+          // 跳过原代码块直到配对的 ```
+          while (i < lines.length && !RegExp(r'^```\s*$').hasMatch(lines[i])) {
+            i++;
+          }
+          if (i < lines.length) i++; // 跳过闭合 ```
+        }
+      } else {
+        buffer.writeln(line);
+        i++;
+      }
+    }
+    return buffer.toString();
+  }
+
+  static String _readableLangName(CodeLangFilter filter) {
+    switch (filter) {
+      case CodeLangFilter.java:
+        return 'Java';
+      case CodeLangFilter.python:
+        return 'Python';
+      case CodeLangFilter.go:
+        return 'Go';
+      case CodeLangFilter.typescript:
+        return 'TypeScript';
+      case CodeLangFilter.all:
+        return '其他';
+    }
+  }
+
+  /// 用当前的 Markdown + 语言过滤重新解析并渲染
+  void _rebuildContent() {
+    final filteredMd = _applyLangFilter(_rawMd);
+
     final tocList = <Toc>[];
     final widgets =
-        _generator.buildWidgets(md, config: _config, onTocList: (l) {
+        _generator.buildWidgets(filteredMd, config: _config, onTocList: (l) {
       tocList.addAll(l);
     });
     _headingKeys.clear();
@@ -103,19 +231,6 @@ class ReaderPageState extends State<ReaderPage> {
     setState(() {
       _content = content;
       _tocRoot = buildTocTree(flat);
-      _restoring = saved;
-      _isRead = saved?.isRead ?? false;
-      _bookmarked = bookmarked;
-      _problems = extractLeetCodeLinks(md);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final max = _controller.position.maxScrollExtent;
-      final ratio = _restoring?.scrollRatio ?? 0;
-      if (ratio > 0 && max > 0) {
-        _controller.jumpTo((ratio * max).clamp(0, max));
-      }
-      _controller.addListener(_onScroll);
     });
   }
 
@@ -193,6 +308,34 @@ class ReaderPageState extends State<ReaderPage> {
       appBar: AppBar(
         title: Text(widget.article.title),
         actions: [
+          // 代码语言切换
+          PopupMenuButton<CodeLangFilter>(
+            tooltip: '代码语言过滤',
+            icon: const Icon(Icons.translate),
+            onSelected: (filter) {
+              if (_langFilter == filter) return;
+              setState(() => _langFilter = filter);
+              _rebuildContent();
+            },
+            itemBuilder: (_) {
+              return CodeLangFilter.values.map((f) {
+                final selected = _langFilter == f;
+                return PopupMenuItem<CodeLangFilter>(
+                  value: f,
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected ? Icons.check : Icons.circle_outlined,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(f.label),
+                    ],
+                  ),
+                );
+              }).toList();
+            },
+          ),
           if (_problems.isNotEmpty)
             PopupMenuButton<_ProblemAction>(
               tooltip: '相关题目',
