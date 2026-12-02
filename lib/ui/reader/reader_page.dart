@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/themes/a11y-light.dart';
@@ -94,6 +96,17 @@ class ReaderPageState extends State<ReaderPage> {
         PreConfig(
           theme: a11yLightTheme,
           wrapper: (child, code, language) {
+            if (language == _codeTabFence) {
+              final blocks = _decodeCodeTabs(code);
+              if (blocks != null && blocks.isNotEmpty) {
+                return _CodeTabsBlock(
+                  blocks: blocks,
+                  sourceArticleId: widget.article.id,
+                  store: widget.store,
+                  notifier: widget.notifier,
+                );
+              }
+            }
             return _CodeBlockWrapper(
               code: code,
               language: language,
@@ -142,49 +155,98 @@ class ReaderPageState extends State<ReaderPage> {
     });
   }
 
-  /// 根据当前 `_langFilter` 过滤 Markdown：不匹配的代码块替换为占位提示
-  String _applyLangFilter(String md) {
-    if (_langFilter == CodeLangFilter.all) return md;
-    final buffer = StringBuffer();
+  static final _fenceStartRe = RegExp(r'^```(\S*)');
+  static final _fenceEndRe = RegExp(r'^```\s*$');
+
+  /// 渲染层识别用的围栏语言：内容为多语言代码块的 JSON
+  static const _codeTabFence = 'codetabs';
+
+  /// 不参与 Tab 合并的围栏语言（说明性文本等）
+  static const _nonCodeFences = {'', 'text', 'plain', 'plaintext', 'txt'};
+
+  /// 预处理 Markdown：把连续出现的多语言代码块合并成一个 `codetabs` 代码块，
+  /// 渲染时用 Tab 切换；同时应用语言过滤。
+  String _prepareMarkdown(String md) {
     final lines = md.split('\n');
+    final buffer = StringBuffer();
     var i = 0;
     while (i < lines.length) {
-      final line = lines[i];
-      final fenceMatch = RegExp(r'^```(\S*)').firstMatch(line);
-      if (fenceMatch != null) {
-        final fenceLabel = fenceMatch.group(1) ?? '';
-        final visible = _langFilter.acceptsFence(fenceLabel);
-        if (visible) {
-          buffer.writeln(line);
-          i++;
-          // 原样复制直到配对的 ``` 结束
-          while (i < lines.length && !RegExp(r'^```\s*$').hasMatch(lines[i])) {
-            buffer.writeln(lines[i]);
-            i++;
-          }
-          if (i < lines.length) {
-            buffer.writeln(lines[i]); // 闭合 ```
-            i++;
-          }
-        } else {
-          // 替换为占位：跳过代码块，插入提示文本
-          final targetLang = CodeLangFilter.fromFence(fenceLabel);
-          buffer.writeln(
-              '> **（已隐藏代码块）** 当前选择「${_langFilter.label}」，此段为 ${_readableLangName(targetLang)} 实现。'
-              '点击右上角语言切换可查看。\n');
-          i++;
-          // 跳过原代码块直到配对的 ```
-          while (i < lines.length && !RegExp(r'^```\s*$').hasMatch(lines[i])) {
-            i++;
-          }
-          if (i < lines.length) i++; // 跳过闭合 ```
-        }
-      } else {
-        buffer.writeln(line);
+      if (!_fenceStartRe.hasMatch(lines[i])) {
+        buffer.writeln(lines[i]);
         i++;
+        continue;
       }
+
+      // 收集连续的代码块（中间只允许有空行）
+      final blocks = <_CodeBlockSpec>[];
+      while (i < lines.length) {
+        final fence = _fenceStartRe.firstMatch(lines[i]);
+        if (fence == null) break;
+        final language = (fence.group(1) ?? '').trim();
+        i++;
+        final code = StringBuffer();
+        while (i < lines.length && !_fenceEndRe.hasMatch(lines[i])) {
+          code.writeln(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++; // 跳过闭合 ```
+        blocks.add(_CodeBlockSpec(
+          language: language,
+          code: code.toString().trimRight(),
+        ));
+
+        var next = i;
+        while (next < lines.length && lines[next].trim().isEmpty) {
+          next++;
+        }
+        if (next < lines.length && _fenceStartRe.hasMatch(lines[next])) {
+          i = next; // 与下一代码块相邻，并入同一组
+          continue;
+        }
+        break;
+      }
+
+      _writeCodeGroup(buffer, blocks);
     }
     return buffer.toString();
+  }
+
+  /// 输出一组连续代码块：过滤后多语言则合并为 Tab，单语言则保留普通代码块
+  void _writeCodeGroup(StringBuffer buffer, List<_CodeBlockSpec> blocks) {
+    final visible = _langFilter == CodeLangFilter.all
+        ? blocks
+        : blocks.where((b) => _langFilter.acceptsFence(b.language)).toList();
+
+    if (visible.isEmpty) {
+      final target = CodeLangFilter.fromFence(blocks.first.language);
+      buffer.writeln(
+          '> **（已隐藏代码块）** 当前选择「${_langFilter.label}」，此段为 ${_readableLangName(target)} 实现。'
+          '点击右上角语言切换可查看。\n');
+      return;
+    }
+
+    final tabBlocks =
+        visible.where((b) => !_nonCodeFences.contains(b.language.toLowerCase()));
+    final languages = tabBlocks.map((b) => b.language.toLowerCase()).toSet();
+    if (tabBlocks.length == visible.length &&
+        tabBlocks.length >= 2 &&
+        languages.length >= 2) {
+      buffer.writeln('```$_codeTabFence');
+      buffer.writeln(jsonEncode({
+        'blocks': [
+          for (final b in tabBlocks)
+            {'language': b.language, 'code': b.code},
+        ],
+      }));
+      buffer.writeln('```');
+      return;
+    }
+
+    for (final b in visible) {
+      buffer.writeln('```${b.language}');
+      if (b.code.isNotEmpty) buffer.writeln(b.code);
+      buffer.writeln('```');
+    }
   }
 
   static String _readableLangName(CodeLangFilter filter) {
@@ -204,7 +266,7 @@ class ReaderPageState extends State<ReaderPage> {
 
   /// 用当前的 Markdown + 语言过滤重新解析并渲染
   void _rebuildContent() {
-    final filteredMd = _applyLangFilter(_rawMd);
+    final filteredMd = _prepareMarkdown(_rawMd);
 
     final tocList = <Toc>[];
     final widgets =
@@ -737,115 +799,343 @@ class _CodeBlockWrapper extends StatelessWidget {
     );
   }
 
-  Future<void> _copyCode(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: code.trim()));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('代码已复制'),
-          duration: Duration(seconds: 1),
-        ),
+  Future<void> _copyCode(BuildContext context) => copyCodeText(context, code);
+
+  Future<void> _showSaveDialog(BuildContext context) => saveCodeSnippet(
+        context,
+        code: code,
+        language: language,
+        sourceArticleId: sourceArticleId,
+        store: store,
+        notifier: notifier,
       );
+}
+
+/// 复制代码到剪贴板
+Future<void> copyCodeText(BuildContext context, String code) async {
+  await Clipboard.setData(ClipboardData(text: code.trim()));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('代码已复制'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+}
+
+/// 收藏代码片段到模板
+Future<void> saveCodeSnippet(
+  BuildContext context, {
+  required String code,
+  required String language,
+  required String? sourceArticleId,
+  required LibraryStore store,
+  required LibraryNotifier notifier,
+}) async {
+  final controller = TextEditingController();
+  final snippet = code.trim();
+  // 自动生成默认标题：取第一行非注释代码或 "代码片段"
+  String defaultTitle = '代码片段';
+  for (final line in snippet.split('\n')) {
+    final trimmed = line.trim();
+    if (trimmed.isNotEmpty &&
+        !trimmed.startsWith('//') &&
+        !trimmed.startsWith('#') &&
+        !trimmed.startsWith('/*')) {
+      defaultTitle = trimmed.length > 30 ? '${trimmed.substring(0, 30)}…' : trimmed;
+      break;
     }
   }
+  controller.text = defaultTitle;
 
-  Future<void> _showSaveDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final snippet = code.trim();
-    // 自动生成默认标题：取第一行非注释代码或 "代码片段"
-    String defaultTitle = '代码片段';
-    for (final line in snippet.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isNotEmpty &&
-          !trimmed.startsWith('//') &&
-          !trimmed.startsWith('#') &&
-          !trimmed.startsWith('/*')) {
-        defaultTitle = trimmed.length > 30
-            ? '${trimmed.substring(0, 30)}…'
-            : trimmed;
-        break;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: const Text('收藏代码到模板'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: '模板名称',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('语言: ${language.isEmpty ? '未识别' : language}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    )),
+            const SizedBox(height: 8),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 160),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  snippet.length > 200
+                      ? '${snippet.substring(0, 200)}…'
+                      : snippet,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                      ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed == true && context.mounted) {
+    final title = controller.text.trim();
+    if (title.isNotEmpty) {
+      await store.addSnippet(
+        title: title,
+        language: language,
+        code: snippet,
+        sourceArticleId: sourceArticleId,
+      );
+      notifier.bump();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          // ReaderPage 通过 Navigator.push 压栈，其 context 不在 RootShell 的
+          // DefaultTabController 之下，这里不能调用 DefaultTabController.of 跳转
+          SnackBar(content: Text('已收藏到模板：$title')),
+        );
       }
     }
-    controller.text = defaultTitle;
+  }
+  controller.dispose();
+}
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('收藏代码到模板'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  labelText: '模板名称',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text('语言: ${language.isEmpty ? '未识别' : language}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.outline,
-                      )),
-              const SizedBox(height: 8),
-              Container(
-                constraints: const BoxConstraints(maxHeight: 160),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: SingleChildScrollView(
-                  child: Text(
-                    snippet.length > 200
-                        ? '${snippet.substring(0, 200)}…'
-                        : snippet,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                        ),
+/// 一段代码块（多语言合并时作为 Tab 的一项）
+class _CodeBlockSpec {
+  final String language;
+  final String code;
+  const _CodeBlockSpec({required this.language, required this.code});
+}
+
+/// 解析 `codetabs` 代码块中的 JSON；失败返回 null 时按普通代码块展示
+List<_CodeBlockSpec>? _decodeCodeTabs(String raw) {
+  try {
+    final data = jsonDecode(raw);
+    if (data is! Map) return null;
+    final list = data['blocks'];
+    if (list is! List) return null;
+    return [
+      for (final item in list)
+        if (item is Map)
+          _CodeBlockSpec(
+            language: (item['language'] as String? ?? '').trim(),
+            code: item['code'] as String? ?? '',
+          ),
+    ];
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 语言标签的展示名称
+String _displayLanguageName(String language) {
+  switch (language.toLowerCase().trim()) {
+    case 'java':
+      return 'Java';
+    case 'go':
+    case 'golang':
+      return 'Go';
+    case 'typescript':
+    case 'ts':
+      return 'TypeScript';
+    case 'python':
+    case 'py':
+      return 'Python';
+    case 'javascript':
+    case 'js':
+      return 'JavaScript';
+    case 'cpp':
+    case 'c++':
+      return 'C++';
+    case 'c':
+      return 'C';
+    case '':
+      return '代码';
+    default:
+      return language;
+  }
+}
+
+/// 多语言代码块：用 Tab 切换，一次只展示一种语言
+class _CodeTabsBlock extends StatefulWidget {
+  final List<_CodeBlockSpec> blocks;
+  final String? sourceArticleId;
+  final LibraryStore store;
+  final LibraryNotifier notifier;
+
+  const _CodeTabsBlock({
+    required this.blocks,
+    required this.sourceArticleId,
+    required this.store,
+    required this.notifier,
+  });
+
+  @override
+  State<_CodeTabsBlock> createState() => _CodeTabsBlockState();
+}
+
+class _CodeTabsBlockState extends State<_CodeTabsBlock> {
+  int _selected = 0;
+
+  _CodeBlockSpec get _current => widget.blocks[_selected];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final labelStyle = Theme.of(context).textTheme.labelSmall;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xffeff1f3),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            color: scheme.surfaceContainerHighest,
+            child: Row(
+              children: [
+                Icon(Icons.code, size: 14, color: scheme.outline),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < widget.blocks.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 4),
+                          _buildTab(context, i, labelStyle),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 16,
+                    tooltip: '复制代码',
+                    icon: Icon(Icons.copy, color: scheme.outline),
+                    onPressed: () => copyCodeText(context, _current.code),
+                  ),
+                ),
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 16,
+                    tooltip: '收藏代码',
+                    icon:
+                        Icon(Icons.bookmark_add_outlined, color: scheme.outline),
+                    onPressed: () => saveCodeSnippet(
+                      context,
+                      code: _current.code,
+                      language: _current.language,
+                      sourceArticleId: widget.sourceArticleId,
+                      store: widget.store,
+                      notifier: widget.notifier,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('保存'),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SelectionArea(
+              child: _buildHighlightedCode(_current.code, _current.language),
+            ),
           ),
         ],
       ),
     );
+  }
 
-    if (confirmed == true && context.mounted) {
-      final title = controller.text.trim();
-      if (title.isNotEmpty) {
-        await store.addSnippet(
-          title: title,
-          language: language,
-          code: snippet,
-          sourceArticleId: sourceArticleId,
-        );
-        notifier.bump();
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            // ReaderPage 通过 Navigator.push 压栈，其 context 不在 RootShell 的
-            // DefaultTabController 之下，这里不能调用 DefaultTabController.of 跳转
-            SnackBar(content: Text('已收藏到模板：$title')),
-          );
-        }
-      }
-    }
-    controller.dispose();
+  Widget _buildTab(BuildContext context, int index, TextStyle? labelStyle) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = index == _selected;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => setState(() => _selected = index),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          _displayLanguageName(widget.blocks[index].language),
+          style: labelStyle?.copyWith(
+            color: selected ? scheme.primary : scheme.outline,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 单行高亮：与正文代码块保持一致的配色（a11yLightTheme）
+  Widget _buildHighlightedCode(String code, String language) {
+    final lines = code.split('\n');
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in lines)
+            Text.rich(
+              TextSpan(
+                children: highLightSpans(
+                  line.isEmpty ? ' ' : line,
+                  language: language.isEmpty ? 'plaintext' : language,
+                  theme: a11yLightTheme,
+                  textStyle: const TextStyle(fontSize: 16),
+                  styleNotMatched: const TextStyle(
+                    fontSize: 16,
+                    color: Color(0xff383a42),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 

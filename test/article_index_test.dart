@@ -4,12 +4,12 @@ import 'package:algorithm_book_app/content/article_index.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('真实打包索引：5 章 57 篇，可加载正文', () async {
+  test('真实打包索引：5 章 106 篇，可加载正文', () async {
     final chapters = await loadChapters();
     expect(chapters.length, 5);
     final total =
         chapters.fold<int>(0, (s, c) => s + c.articles.length);
-    expect(total, 57);
+    expect(total, 106);
     final md = await loadArticleMd(chapters.first.articles.first.id);
     expect(md, contains('框架思维'));
   });
