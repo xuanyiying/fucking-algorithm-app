@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
+import '../theme.dart';
 
 class CheckinPage extends StatefulWidget {
   final LibraryStore store;
@@ -82,7 +83,12 @@ class _CheckinPageState extends State<CheckinPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   child: _loading
-                      ? const Center(child: SizedBox(height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                      ? const Center(
+                          child: SizedBox(
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
                       : _buildCalendar(colorScheme, now),
                 ),
               ),
@@ -97,48 +103,85 @@ class _CheckinPageState extends State<CheckinPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primary,
-            colorScheme.primary.withValues(alpha: 0.85),
-          ],
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppInk.fire, AppInk.fireDeep],
         ),
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppInk.fire.withValues(alpha: 0.3),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(Icons.local_fire_department,
-                  color: colorScheme.onPrimary, size: 28),
+              const Icon(
+                Icons.local_fire_department_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
               const SizedBox(width: 8),
-              Text('连续学习 $_streak 天',
-                  style: TextStyle(
-                    color: colorScheme.onPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  )),
+              Text(
+                '连续学习 ',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '$_streak',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'monospace',
+                ),
+              ),
+              Text(
+                ' 天',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
               if (hasCheckedToday)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.25),
+                    color: Colors.white.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle,
-                          color: colorScheme.onPrimary, size: 16),
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                       const SizedBox(width: 4),
-                      Text('今日已打卡',
-                          style: TextStyle(
-                              color: colorScheme.onPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        '今日已打卡',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 )
@@ -150,17 +193,22 @@ class _CheckinPageState extends State<CheckinPage> {
                     await _load();
                   },
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.onPrimary,
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text('立即打卡',
-                        style: TextStyle(
-                            color: colorScheme.primary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700)),
+                    child: Text(
+                      '立即打卡',
+                      style: TextStyle(
+                        color: AppInk.fireDeep,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -169,8 +217,9 @@ class _CheckinPageState extends State<CheckinPage> {
           Text(
             '累计打卡 $_totalChecked 天',
             style: TextStyle(
-              color: colorScheme.onPrimary.withValues(alpha: 0.85),
+              color: Colors.white.withValues(alpha: 0.82),
               fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -200,9 +249,9 @@ class _CheckinPageState extends State<CheckinPage> {
             '$_year 年 $_month 月',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colorScheme.onSurface,
-                ),
+              fontWeight: FontWeight.w700,
+              color: colorScheme.onSurface,
+            ),
           ),
         ),
         IconButton(
@@ -237,12 +286,14 @@ class _CheckinPageState extends State<CheckinPage> {
     for (final w in weekDays) {
       cells.add(
         Center(
-          child: Text(w,
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.outline,
-                fontWeight: FontWeight.w600,
-              )),
+          child: Text(
+            w,
+            style: TextStyle(
+              fontSize: 12,
+              color: colorScheme.outline,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       );
     }
@@ -255,20 +306,24 @@ class _CheckinPageState extends State<CheckinPage> {
     // 每一天
     for (var d = 1; d <= daysInMonth; d++) {
       final dateStr = _fmt(DateTime(_year, _month, d));
-      final isToday = today.year == _year &&
-          today.month == _month &&
-          today.day == d;
+      final isToday =
+          today.year == _year && today.month == _month && today.day == d;
       final isChecked = _checked.contains(dateStr);
-      final isPast = DateTime(_year, _month, d)
-          .isBefore(DateTime(today.year, today.month, today.day));
+      final isPast = DateTime(
+        _year,
+        _month,
+        d,
+      ).isBefore(DateTime(today.year, today.month, today.day));
 
-      cells.add(_DayCell(
-        day: d,
-        isToday: isToday,
-        isChecked: isChecked,
-        isPast: isPast,
-        colorScheme: colorScheme,
-      ));
+      cells.add(
+        _DayCell(
+          day: d,
+          isToday: isToday,
+          isChecked: isChecked,
+          isPast: isPast,
+          colorScheme: colorScheme,
+        ),
+      );
     }
 
     return GridView.count(
@@ -303,19 +358,20 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = colorScheme.brightness == Brightness.dark;
     final bg = isChecked
-        ? colorScheme.primary
+        ? (isDark ? colorScheme.tertiary : AppInk.fire)
         : isToday
-            ? colorScheme.primaryContainer
-            : Colors.transparent;
+        ? colorScheme.primaryContainer
+        : Colors.transparent;
 
     final fg = isChecked
-        ? colorScheme.onPrimary
+        ? Colors.white
         : isToday
-            ? colorScheme.onPrimaryContainer
-            : isPast
-                ? colorScheme.outline
-                : colorScheme.onSurface;
+        ? colorScheme.onPrimaryContainer
+        : isPast
+        ? colorScheme.outline
+        : colorScheme.onSurface;
 
     return Container(
       decoration: BoxDecoration(
@@ -332,7 +388,9 @@ class _DayCell extends StatelessWidget {
                 '$day',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: isToday || isChecked ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: isToday || isChecked
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                   color: fg,
                 ),
               ),

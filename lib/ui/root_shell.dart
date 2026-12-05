@@ -10,54 +10,287 @@ import 'leetcode/leetcode_search_page.dart';
 import 'search/search_page.dart';
 import 'snippets/snippets_page.dart';
 
-class RootShell extends StatelessWidget {
+/// 底部导航项：未选中线性图标 / 选中实心图标
+class _NavItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  const _NavItem(this.icon, this.activeIcon, this.label);
+}
+
+const _navItems = [
+  _NavItem(Icons.menu_book_outlined, Icons.menu_book_rounded, '目录'),
+  _NavItem(Icons.bookmark_border_rounded, Icons.bookmark_rounded, '书签'),
+  _NavItem(Icons.data_object, Icons.data_object_rounded, '模板'),
+  _NavItem(
+    Icons.local_fire_department_outlined,
+    Icons.local_fire_department_rounded,
+    '打卡',
+  ),
+];
+
+class RootShell extends StatefulWidget {
   final AssetBundle bundle;
   final LibraryStore store;
   final LibraryNotifier notifier;
   // rootBundle 不是 const，不能作默认参数值，用可空参数 + 初始化列表
-  RootShell(
-      {super.key,
-      AssetBundle? bundle,
-      required this.store,
-      required this.notifier})
-      : bundle = bundle ?? rootBundle;
+  RootShell({
+    super.key,
+    AssetBundle? bundle,
+    required this.store,
+    required this.notifier,
+  }) : bundle = bundle ?? rootBundle;
+
+  @override
+  State<RootShell> createState() => _RootShellState();
+}
+
+class _RootShellState extends State<RootShell>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController = TabController(
+    length: _navItems.length,
+    vsync: this,
+  );
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('算法小抄'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.code),
-              tooltip: '算法题搜索',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => LeetCodeSearchPage(
-                      bundle: bundle, store: store, notifier: notifier))),
+    final cs = Theme.of(context).colorScheme;
+    final bundle = widget.bundle;
+    final store = widget.store;
+    final notifier = widget.notifier;
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 品牌徽标：墨蓝底 + 代码符号
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: cs.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                '</>',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: -0.5,
+                ),
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.search),
-              tooltip: '全文搜索',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SearchPage(
-                      bundle: bundle, store: store, notifier: notifier))),
-            ),
+            const SizedBox(width: 10),
+            const Text('算法小抄'),
           ],
         ),
-        body: TabBarView(children: [
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.manage_search_rounded),
+            tooltip: '算法题搜索',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LeetCodeSearchPage(
+                  bundle: bundle,
+                  store: store,
+                  notifier: notifier,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.search_rounded),
+            tooltip: '全文搜索',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SearchPage(
+                  bundle: bundle,
+                  store: store,
+                  notifier: notifier,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
           CatalogPage(bundle: bundle, store: store, notifier: notifier),
           BookmarksPage(store: store, notifier: notifier, bundle: bundle),
           SnippetsPage(store: store, notifier: notifier),
           CheckinPage(store: store, notifier: notifier),
-        ]),
-        bottomNavigationBar: const TabBar(tabs: [
-          Tab(icon: Icon(Icons.menu_book), text: '目录'),
-          Tab(icon: Icon(Icons.bookmark), text: '书签'),
-          Tab(icon: Icon(Icons.code), text: '模板'),
-          Tab(icon: Icon(Icons.local_fire_department), text: '打卡'),
-        ]),
+        ],
+      ),
+      bottomNavigationBar: _SlidingNavBar(controller: _tabController),
+    );
+  }
+}
+
+/// 滑动选中式底部导航：选中背景为独立滑块，沿轨道连续移动，
+/// 图标形态与文字粗细随滑动进度同步过渡。
+class _SlidingNavBar extends StatelessWidget {
+  final TabController controller;
+  const _SlidingNavBar({required this.controller});
+
+  void _select(int index) {
+    if (controller.index == index) return;
+    HapticFeedback.selectionClick();
+    controller.animateTo(
+      index,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: BoxDecoration(
+          // 深色下用略微抬升的表面色，避免纯黑底与页面内容粘连
+          color: isDark ? cs.surfaceContainerLow : cs.surface,
+          border: Border(
+            top: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.7 : 0.45),
+              width: 1,
+            ),
+          ),
+        ),
+        child: SizedBox(
+          height: 62,
+          child: AnimatedBuilder(
+            animation: controller.animation!,
+            builder: (context, _) {
+              final value = controller.animation!.value;
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final itemWidth = constraints.maxWidth / _navItems.length;
+                  const pillInset = 10.0;
+                  return Stack(
+                    children: [
+                      // 滑块：宽高随轨道固定，仅横向移动
+                      Positioned(
+                        left: value * itemWidth + pillInset,
+                        top: 8,
+                        width: itemWidth - pillInset * 2,
+                        height: 46,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            // 深色底上提高填充与描边的不透明度，保证滑块可辨识
+                            color: cs.primary.withValues(
+                              alpha: isDark ? 0.20 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: cs.primary.withValues(
+                                alpha: isDark ? 0.32 : 0.16,
+                              ),
+                            ),
+                            // 浅色用下投影，深色改用无偏移光晕（暗底上投影不可见）
+                            boxShadow: isDark
+                                ? [
+                                    BoxShadow(
+                                      color: cs.primary.withValues(alpha: 0.16),
+                                      blurRadius: 14,
+                                      spreadRadius: -2,
+                                    ),
+                                  ]
+                                : [
+                                    BoxShadow(
+                                      color: cs.primary.withValues(alpha: 0.08),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (var i = 0; i < _navItems.length; i++)
+                            Expanded(
+                              child: _NavButton(
+                                item: _navItems[i],
+                                // 距当前滑动位置的接近度，用于连续过渡
+                                progress: (1 - (value - i).abs()).clamp(
+                                  0.0,
+                                  1.0,
+                                ),
+                                onTap: () => _select(i),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  final _NavItem item;
+  final double progress;
+  final VoidCallback onTap;
+  const _NavButton({
+    required this.item,
+    required this.progress,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final active = progress > 0.5;
+    // 深色底上 outline 偏暗，未选中态改用 onSurfaceVariant 保证可读性
+    final base = isDark ? cs.onSurfaceVariant : cs.outline;
+    final color = Color.lerp(base, cs.primary, progress)!;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Transform.scale(
+            scale: 1 + 0.08 * progress,
+            child: Icon(
+              active ? item.activeIcon : item.icon,
+              size: 23,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            item.label,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.1,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: color,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
       ),
     );
   }
