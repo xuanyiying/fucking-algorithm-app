@@ -4,6 +4,7 @@ import '../../content/article_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../page_header.dart';
 import '../reader/reader_page.dart';
 import '../theme.dart';
 
@@ -88,9 +89,18 @@ class _CatalogPageState extends State<CatalogPage> {
     if (data == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    final totalArticles = data.chapters.fold<int>(
+      0,
+      (sum, c) => sum + c.articles.length,
+    );
+    final readCount = data.read.values.where((v) => v).length;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
+        PageHeader(
+          title: '目录',
+          meta: '${data.chapters.length} 章 · $totalArticles 篇 · 已读 $readCount',
+        ),
         if (data.latest != null)
           _ContinueCard(
             latest: data.latest!,
@@ -285,7 +295,8 @@ class _ArticleTile extends StatelessWidget {
             ],
             if (isMarked) ...[
               const SizedBox(width: 8),
-              Icon(Icons.bookmark, size: 16, color: cs.secondary),
+              // 与书签页的火橙徽标保持同一语义色
+              Icon(Icons.bookmark, size: 16, color: cs.tertiary),
             ],
           ],
         ),
@@ -421,7 +432,7 @@ class _ContinueCard extends StatelessWidget {
                               alpha: 0.18,
                             ),
                             valueColor: const AlwaysStoppedAnimation(
-                              Color(0xFFFFB68C),
+                              AppInk.nightFire,
                             ),
                           ),
                         ),

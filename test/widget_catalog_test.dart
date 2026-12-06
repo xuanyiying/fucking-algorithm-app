@@ -25,7 +25,8 @@ void main() {
         host(CatalogPage(bundle: bundle, store: store, notifier: notifier)));
     await tester.pumpAndSettle();
     expect(find.text('核心套路篇'), findsOneWidget);
-    expect(find.textContaining('2 篇'), findsOneWidget);
+    // 页内标题也会显示总篇数，这里精确匹配章节卡片上的计数
+    expect(find.text('2 篇 · 已读 0'), findsOneWidget);
   });
 
   testWidgets('有阅读记录时显示继续阅读卡片', (tester) async {

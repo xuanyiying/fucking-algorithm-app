@@ -4,6 +4,7 @@ import '../../content/article_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../page_header.dart';
 import '../reader/reader_page.dart';
 
 class BookmarksPage extends StatefulWidget {
@@ -91,23 +92,12 @@ class _BookmarksPageState extends State<BookmarksPage> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
-        Text(
-          '书签与笔记',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        PageHeader(
+          title: '书签与笔记',
+          meta: '${marks.length} 个书签 · ${notes.length} 条笔记',
         ),
-        const SizedBox(height: 6),
-        Text(
-          '${marks.length} 个书签 · ${notes.length} 条笔记',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: cs.outline,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 16),
         if (marks.isEmpty)
           _EmptyState(colorScheme: cs)
         else

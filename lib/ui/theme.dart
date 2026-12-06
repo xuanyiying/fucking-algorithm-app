@@ -1,52 +1,52 @@
 import 'package:flutter/material.dart';
 
-/// 「墨与火」设计系统
+/// 「清墨」设计系统
 ///
-/// 暖纸底色（阅读友好）+ 墨蓝主色（学术沉稳）+ 火橙点缀（打卡/强调），
+/// 冷纸底色（干净通透）+ 青蓝主色（钢笔墨色）+ 火橙点缀（打卡/强调），
 /// 数字与代码统一使用等宽字体，呼应"算法小抄"的气质。
 abstract final class AppInk {
-  // 墨蓝主色
-  static const ink = Color(0xFF14506E);
-  static const inkDeep = Color(0xFF0B2C3F);
-  static const inkContainer = Color(0xFFD3EAF7);
-  static const onInkContainer = Color(0xFF072B3E);
+  // 青蓝主色
+  static const ink = Color(0xFF0E7490);
+  static const inkDeep = Color(0xFF0A4E63);
+  static const inkContainer = Color(0xFFD4EDF5);
+  static const onInkContainer = Color(0xFF083344);
 
   // 火橙强调色
   static const fire = Color(0xFFD4551E);
   static const fireDeep = Color(0xFFB03A0F);
-  static const fireContainer = Color(0xFFFFDCC7);
+  static const fireContainer = Color(0xFFFFE1CF);
   static const onFireContainer = Color(0xFF54230A);
 
-  // 暖纸色阶（浅色）
-  static const paper = Color(0xFFFAF7F2);
-  static const paperLow = Color(0xFFF4F0E9);
-  static const paperMid = Color(0xFFEEEAE1);
-  static const paperHigh = Color(0xFFE8E3D9);
-  static const paperHighest = Color(0xFFE2DCD1);
-  static const paperOutline = Color(0xFF8B8477);
-  static const paperOutlineVariant = Color(0xFFDBD5C8);
-  static const onPaper = Color(0xFF1D1C19);
-  static const onPaperVariant = Color(0xFF57534B);
+  // 冷纸色阶（浅色）：去掉暖黄，改为高亮度的冷调中性色
+  static const paper = Color(0xFFF7F9FA);
+  static const paperLow = Color(0xFFF0F4F6);
+  static const paperMid = Color(0xFFE9EEF1);
+  static const paperHigh = Color(0xFFE2E8EC);
+  static const paperHighest = Color(0xFFDAE2E7);
+  static const paperOutline = Color(0xFF6F7B85);
+  static const paperOutlineVariant = Color(0xFFD5DDE3);
+  static const onPaper = Color(0xFF10181C);
+  static const onPaperVariant = Color(0xFF4A5760);
 
-  // 夜墨色阶（深色）
-  static const nightInk = Color(0xFF9CCAE4);
-  static const nightOnInk = Color(0xFF00344A);
-  static const nightInkContainer = Color(0xFF1C4964);
-  static const nightOnInkContainer = Color(0xFFCFE8F7);
+  // 夜墨色阶（深色）：冷调中性深色，避免暖棕带来的闷感
+  static const nightInk = Color(0xFF7FD4E8);
+  static const nightOnInk = Color(0xFF003844);
+  static const nightInkContainer = Color(0xFF134E5C);
+  static const nightOnInkContainer = Color(0xFFCDEEF7);
   static const nightFire = Color(0xFFFFB68C);
   static const nightOnFire = Color(0xFF5A2308);
   static const nightFireContainer = Color(0xFF8A3D14);
   static const nightOnFireContainer = Color(0xFFFFDBC7);
-  static const nightPaper = Color(0xFF151412);
-  static const nightLowest = Color(0xFF0F0E0D);
-  static const nightLow = Color(0xFF1D1C1A);
-  static const nightMid = Color(0xFF211F1E);
-  static const nightHigh = Color(0xFF2C2A28);
-  static const nightHighest = Color(0xFF373532);
-  static const nightOutline = Color(0xFF847E71);
-  static const nightOutlineVariant = Color(0xFF3B3934);
-  static const nightOnPaper = Color(0xFFE9E5DE);
-  static const nightOnPaperVariant = Color(0xFFB9B3A6);
+  static const nightPaper = Color(0xFF0F1417);
+  static const nightLowest = Color(0xFF0A0E11);
+  static const nightLow = Color(0xFF151B1F);
+  static const nightMid = Color(0xFF1A2126);
+  static const nightHigh = Color(0xFF222A30);
+  static const nightHighest = Color(0xFF2B343B);
+  static const nightOutline = Color(0xFF6F7C85);
+  static const nightOutlineVariant = Color(0xFF2E373D);
+  static const nightOnPaper = Color(0xFFE4EAED);
+  static const nightOnPaperVariant = Color(0xFFA9B6BE);
 }
 
 /// 等宽数字/代码风格，用于编号、统计等

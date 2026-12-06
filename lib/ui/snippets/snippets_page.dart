@@ -5,6 +5,7 @@ import '../../content/built_in_snippets.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../page_header.dart';
 
 class SnippetsPage extends StatefulWidget {
   final LibraryStore store;
@@ -24,8 +25,29 @@ class _SnippetsPageState extends State<SnippetsPage> {
   @override
   void initState() {
     super.initState();
+    widget.notifier.addListener(_refresh);
     _init();
   }
+
+  @override
+  void didUpdateWidget(covariant SnippetsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notifier != widget.notifier) {
+      oldWidget.notifier.removeListener(_refresh);
+      widget.notifier.addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.notifier.removeListener(_refresh);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // notifier 变化（收藏/删除模板）时刷新数据；
+  // 普通重建不再触发数据库查询
+  void _refresh() => _load();
 
   Future<void> _init() async {
     await widget.store.ensureBuiltInSnippets(builtInSnippets());
@@ -57,94 +79,86 @@ class _SnippetsPageState extends State<SnippetsPage> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: ListenableBuilder(
-        listenable: widget.notifier,
-        builder: (_, _) {
-          _load();
-          return CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                title: const Text('算法模板'),
-                floating: true,
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(72),
-                  child: Column(
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PageHeader(
+                    title: '算法模板',
+                    meta: '${_all.length} 个模板',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: _searchController,
+                    // 外观沿用主题里的输入框样式，不再单独覆盖边框
+                    decoration: const InputDecoration(
+                      hintText: '搜索模板…',
+                      prefixIcon: Icon(Icons.search, size: 20),
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: Row(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: TextField(
-                          controller: _searchController,
-                          decoration: InputDecoration(
-                            hintText: '搜索模板…',
-                            isDense: true,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 8),
-                          ),
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
+                      _FilterChip(
+                        label: '全部 (${_all.length})',
+                        selected: _filter == 0,
+                        onTap: () => setState(() => _filter = 0),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: Row(
-                          children: [
-                            _FilterChip(
-                              label: '全部 (${_all.length})',
-                              selected: _filter == 0,
-                              onTap: () => setState(() => _filter = 0),
-                            ),
-                            const SizedBox(width: 8),
-                            _FilterChip(
-                              label: '内置 (${_all.where((s) => s.isBuiltIn).length})',
-                              selected: _filter == 1,
-                              onTap: () => setState(() => _filter = 1),
-                            ),
-                            const SizedBox(width: 8),
-                            _FilterChip(
-                              label: '自定义 (${_all.where((s) => !s.isBuiltIn).length})',
-                              selected: _filter == 2,
-                              onTap: () => setState(() => _filter = 2),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(width: 8),
+                      _FilterChip(
+                        label: '内置 (${_all.where((s) => s.isBuiltIn).length})',
+                        selected: _filter == 1,
+                        onTap: () => setState(() => _filter = 1),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChip(
+                        label: '自定义 (${_all.where((s) => !s.isBuiltIn).length})',
+                        selected: _filter == 2,
+                        onTap: () => setState(() => _filter = 2),
                       ),
                     ],
                   ),
                 ),
-              ),
-              if (_all.isEmpty)
-                SliverFillRemaining(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.code,
-                            size: 48, color: colorScheme.outlineVariant),
-                        const SizedBox(height: 12),
-                        Text('暂无模板',
-                            style: TextStyle(color: colorScheme.outline)),
-                        const SizedBox(height: 4),
-                        Text('阅读文章时长按代码块即可收藏',
-                            style: TextStyle(
-                                color: colorScheme.outline, fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) =>
-                        _SnippetTile(snippet: _filtered[index], store: widget.store, notifier: widget.notifier),
-                    childCount: _filtered.length,
-                  ),
+              ],
+            ),
+          ),
+          if (_all.isEmpty)
+            SliverFillRemaining(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.code,
+                        size: 48, color: colorScheme.outlineVariant),
+                    const SizedBox(height: 12),
+                    Text('暂无模板',
+                        style: TextStyle(color: colorScheme.outline)),
+                    const SizedBox(height: 4),
+                    Text('阅读文章时长按代码块即可收藏',
+                        style: TextStyle(
+                            color: colorScheme.outline, fontSize: 12)),
+                  ],
                 ),
-            ],
-          );
-        },
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) =>
+                    _SnippetTile(snippet: _filtered[index], store: widget.store, notifier: widget.notifier),
+                childCount: _filtered.length,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -196,7 +210,7 @@ class _SnippetTile extends StatelessWidget {
         : snippet.code;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _showDetail(context),

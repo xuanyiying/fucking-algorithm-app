@@ -6,7 +6,6 @@ import '../data/library_store.dart';
 import 'bookmarks/bookmarks_page.dart';
 import 'catalog/catalog_page.dart';
 import 'checkin/checkin_page.dart';
-import 'leetcode/leetcode_search_page.dart';
 import 'search/search_page.dart';
 import 'snippets/snippets_page.dart';
 
@@ -15,17 +14,25 @@ class _NavItem {
   final IconData icon;
   final IconData activeIcon;
   final String label;
-  const _NavItem(this.icon, this.activeIcon, this.label);
+  // 选中态是否用火橙：打卡在应用内统一以火橙表达
+  final bool useTertiary;
+  const _NavItem(
+    this.icon,
+    this.activeIcon,
+    this.label, {
+    this.useTertiary = false,
+  });
 }
 
 const _navItems = [
   _NavItem(Icons.menu_book_outlined, Icons.menu_book_rounded, '目录'),
   _NavItem(Icons.bookmark_border_rounded, Icons.bookmark_rounded, '书签'),
-  _NavItem(Icons.data_object, Icons.data_object_rounded, '模板'),
+  _NavItem(Icons.data_object_outlined, Icons.data_object_rounded, '模板'),
   _NavItem(
     Icons.local_fire_department_outlined,
     Icons.local_fire_department_rounded,
     '打卡',
+    useTertiary: true,
   ),
 ];
 
@@ -61,11 +68,19 @@ class _RootShellState extends State<RootShell>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
     final bundle = widget.bundle;
     final store = widget.store;
     final notifier = widget.notifier;
     return Scaffold(
       appBar: AppBar(
+        // 与底部导航同一条 1px 分隔线，让上下两条栏读作同一个外框
+        shape: Border(
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.7 : 0.45),
+            width: 1,
+          ),
+        ),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -95,21 +110,8 @@ class _RootShellState extends State<RootShell>
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.manage_search_rounded),
-            tooltip: '算法题搜索',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => LeetCodeSearchPage(
-                  bundle: bundle,
-                  store: store,
-                  notifier: notifier,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
             icon: const Icon(Icons.search_rounded),
-            tooltip: '全文搜索',
+            tooltip: '搜索',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => SearchPage(
@@ -157,18 +159,15 @@ class _SlidingNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = cs.brightness == Brightness.dark;
+    // 与根 AppBar 的分隔线保持同一套透明度
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.7 : 0.45);
     return SafeArea(
       top: false,
       child: Container(
         decoration: BoxDecoration(
           // 深色下用略微抬升的表面色，避免纯黑底与页面内容粘连
           color: isDark ? cs.surfaceContainerLow : cs.surface,
-          border: Border(
-            top: BorderSide(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.7 : 0.45),
-              width: 1,
-            ),
-          ),
+          border: Border(top: BorderSide(color: hairline, width: 1)),
         ),
         child: SizedBox(
           height: 62,
@@ -176,6 +175,16 @@ class _SlidingNavBar extends StatelessWidget {
             animation: controller.animation!,
             builder: (context, _) {
               final value = controller.animation!.value;
+              // 滑块强调色在相邻两项之间连续插值，跨到打卡时平滑转为火橙
+              final last = _navItems.length - 1;
+              final raw = value.floor();
+              final i0 = raw.clamp(0, last).toInt();
+              final i1 = (i0 + 1).clamp(0, last);
+              final accent = Color.lerp(
+                _accentAt(cs, i0),
+                _accentAt(cs, i1),
+                value - i0,
+              )!;
               return LayoutBuilder(
                 builder: (context, constraints) {
                   final itemWidth = constraints.maxWidth / _navItems.length;
@@ -191,12 +200,10 @@ class _SlidingNavBar extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             // 深色底上提高填充与描边的不透明度，保证滑块可辨识
-                            color: cs.primary.withValues(
-                              alpha: isDark ? 0.20 : 0.10,
-                            ),
+                            color: accent.withValues(alpha: isDark ? 0.20 : 0.10),
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(
-                              color: cs.primary.withValues(
+                              color: accent.withValues(
                                 alpha: isDark ? 0.32 : 0.16,
                               ),
                             ),
@@ -204,14 +211,14 @@ class _SlidingNavBar extends StatelessWidget {
                             boxShadow: isDark
                                 ? [
                                     BoxShadow(
-                                      color: cs.primary.withValues(alpha: 0.16),
+                                      color: accent.withValues(alpha: 0.16),
                                       blurRadius: 14,
                                       spreadRadius: -2,
                                     ),
                                   ]
                                 : [
                                     BoxShadow(
-                                      color: cs.primary.withValues(alpha: 0.08),
+                                      color: accent.withValues(alpha: 0.08),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -225,6 +232,7 @@ class _SlidingNavBar extends StatelessWidget {
                             Expanded(
                               child: _NavButton(
                                 item: _navItems[i],
+                                accent: _accentAt(cs, i),
                                 // 距当前滑动位置的接近度，用于连续过渡
                                 progress: (1 - (value - i).abs()).clamp(
                                   0.0,
@@ -247,12 +255,17 @@ class _SlidingNavBar extends StatelessWidget {
   }
 }
 
+Color _accentAt(ColorScheme cs, int index) =>
+    _navItems[index].useTertiary ? cs.tertiary : cs.primary;
+
 class _NavButton extends StatelessWidget {
   final _NavItem item;
+  final Color accent;
   final double progress;
   final VoidCallback onTap;
   const _NavButton({
     required this.item,
+    required this.accent,
     required this.progress,
     required this.onTap,
   });
@@ -264,33 +277,46 @@ class _NavButton extends StatelessWidget {
     final active = progress > 0.5;
     // 深色底上 outline 偏暗，未选中态改用 onSurfaceVariant 保证可读性
     final base = isDark ? cs.onSurfaceVariant : cs.outline;
-    final color = Color.lerp(base, cs.primary, progress)!;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Transform.scale(
-            scale: 1 + 0.08 * progress,
-            child: Icon(
-              active ? item.activeIcon : item.icon,
-              size: 23,
-              color: color,
-            ),
+    final color = Color.lerp(base, accent, progress)!;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      child: Material(
+        color: Colors.transparent,
+        // 与全应用其它可点区域一致：提供水波反馈
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Transform.scale(
+                scale: 1 + 0.08 * progress,
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  size: 23,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.1,
+                  fontWeight: FontWeight.lerp(
+                    FontWeight.w500,
+                    FontWeight.w700,
+                    progress,
+                  ),
+                  color: color,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            item.label,
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.1,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: color,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

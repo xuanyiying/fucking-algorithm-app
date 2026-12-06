@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import '../../content/article_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
+import '../leetcode/problem_favorites_page.dart';
+import '../leetcode/problem_list.dart';
 import '../reader/reader_page.dart';
+
+/// 搜索范围：站内文章全文 / 算法题索引
+enum _SearchScope { articles, problems }
 
 class _SearchHit {
   final Article article;
@@ -35,6 +40,7 @@ class _SearchPageState extends State<SearchPage> {
   List<Chapter> _chapters = const [];
   List<_SearchHit> _hits = const [];
   bool _searching = false;
+  var _scope = _SearchScope.articles;
   final List<String> _history = [];
   static const _maxHistory = 10;
 
@@ -162,6 +168,13 @@ class _SearchPageState extends State<SearchPage> {
     _search(q);
   }
 
+  void _switchScope(_SearchScope next) {
+    if (_scope == next) return;
+    setState(() => _scope = next);
+    // 切回文章范围时按当前关键词重新搜索
+    if (next == _SearchScope.articles) _search(_controller.text);
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -173,6 +186,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final query = _controller.text.trim();
+    final inArticles = _scope == _SearchScope.articles;
 
     return Scaffold(
       appBar: AppBar(
@@ -185,7 +199,7 @@ class _SearchPageState extends State<SearchPage> {
           focusNode: _focusNode,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: '搜索标题或正文…',
+            hintText: inArticles ? '搜索标题或正文…' : '搜索题号、题目名称或文章…',
             border: InputBorder.none,
             hintStyle: TextStyle(color: colorScheme.outline),
             suffixIcon: query.isNotEmpty
@@ -193,22 +207,74 @@ class _SearchPageState extends State<SearchPage> {
                     icon: const Icon(Icons.clear, size: 20),
                     onPressed: () {
                       _controller.clear();
-                      _search('');
+                      if (inArticles) {
+                        _search('');
+                      } else {
+                        setState(() {});
+                      }
                       _focusNode.requestFocus();
                     },
                   )
                 : null,
           ),
           textInputAction: TextInputAction.search,
-          onSubmitted: _submitSearch,
+          onSubmitted: (v) {
+            if (inArticles) _submitSearch(v);
+          },
           onChanged: (v) {
+            if (!inArticles) {
+              // 题目列表随关键词即时过滤
+              setState(() {});
+              return;
+            }
             if (v.trim().isEmpty) {
               _search('');
             }
           },
         ),
+        actions: [
+          if (!inArticles)
+            IconButton(
+              icon: const Icon(Icons.favorite),
+              tooltip: '我的收藏',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ProblemFavoritesPage(
+                  store: widget.store,
+                  notifier: widget.notifier,
+                ),
+              )),
+            ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                _ScopeChip(
+                  label: '文章',
+                  selected: inArticles,
+                  onTap: () => _switchScope(_SearchScope.articles),
+                ),
+                const SizedBox(width: 8),
+                _ScopeChip(
+                  label: '算法题',
+                  selected: !inArticles,
+                  onTap: () => _switchScope(_SearchScope.problems),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      body: _buildBody(colorScheme, query),
+      body: inArticles
+          ? _buildBody(colorScheme, query)
+          : ProblemList(
+              query: query,
+              bundle: widget.bundle,
+              store: widget.store,
+              notifier: widget.notifier,
+            ),
     );
   }
 
@@ -438,5 +504,45 @@ class _HitTile extends StatelessWidget {
     }
 
     return RichText(text: TextSpan(children: spans));
+  }
+}
+
+/// 搜索范围切换：沿用应用内筛选芯片的样式
+class _ScopeChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ScopeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? colorScheme.primary
+          : colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

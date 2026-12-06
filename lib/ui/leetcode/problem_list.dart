@@ -6,28 +6,30 @@ import '../../content/leetcode_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../reader/reader_page.dart';
-import 'problem_favorites_page.dart';
 
-class LeetCodeSearchPage extends StatefulWidget {
+/// 算法题列表：按关键词过滤并按章节分组。
+///
+/// 只负责列表本身，搜索框与范围切换由搜索页承载。
+class ProblemList extends StatefulWidget {
+  final String query;
   final AssetBundle bundle;
   final LibraryStore store;
   final LibraryNotifier notifier;
-  const LeetCodeSearchPage({
+  const ProblemList({
     super.key,
+    required this.query,
     required this.bundle,
     required this.store,
     required this.notifier,
   });
 
   @override
-  State<LeetCodeSearchPage> createState() => _LeetCodeSearchPageState();
+  State<ProblemList> createState() => _ProblemListState();
 }
 
-class _LeetCodeSearchPageState extends State<LeetCodeSearchPage> {
+class _ProblemListState extends State<ProblemList> {
   List<LeetCodeIndex> _index = const [];
-  List<LeetCodeIndex> _filtered = const [];
   bool _loading = true;
-  final _controller = TextEditingController();
 
   @override
   void initState() {
@@ -40,77 +42,21 @@ class _LeetCodeSearchPageState extends State<LeetCodeSearchPage> {
     if (!mounted) return;
     setState(() {
       _index = index;
-      _filtered = index;
       _loading = false;
     });
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('算法题搜索'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.favorite),
-            tooltip: '我的收藏',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ProblemFavoritesPage(
-                store: widget.store,
-                notifier: widget.notifier,
-              ),
-            )),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              controller: _controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: '搜索题号、题目名称或文章…',
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _controller.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _controller.clear();
-                          _update('');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              ),
-              onChanged: _update,
-            ),
-          ),
-        ),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _filtered.isEmpty
-              ? _buildEmpty(colorScheme)
-              : _buildList(colorScheme),
-    );
-  }
-
-  void _update(String query) {
-    setState(() {
-      _filtered = LeetCodeIndex.search(_index, query);
-    });
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final filtered = LeetCodeIndex.search(_index, widget.query);
+    if (filtered.isEmpty) {
+      return _buildEmpty(colorScheme);
+    }
+    return _buildList(colorScheme, filtered);
   }
 
   Widget _buildEmpty(ColorScheme colorScheme) {
@@ -128,9 +74,9 @@ class _LeetCodeSearchPageState extends State<LeetCodeSearchPage> {
     );
   }
 
-  Widget _buildList(ColorScheme colorScheme) {
+  Widget _buildList(ColorScheme colorScheme, List<LeetCodeIndex> filtered) {
     final groups = <Chapter, List<LeetCodeIndex>>{};
-    for (final item in _filtered) {
+    for (final item in filtered) {
       groups.putIfAbsent(item.chapter, () => []).add(item);
     }
     final sortedKeys = groups.keys.toList()

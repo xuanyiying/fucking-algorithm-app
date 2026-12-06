@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
+import '../page_header.dart';
 import '../theme.dart';
 
 class CheckinPage extends StatefulWidget {
@@ -56,20 +57,23 @@ class _CheckinPageState extends State<CheckinPage> {
         builder: (_, _) {
           return CustomScrollView(
             slivers: [
-              SliverAppBar(
-                title: const Text('学习打卡'),
-                floating: true,
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.refresh),
-                    onPressed: _load,
-                    tooltip: '刷新',
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PageHeader(
+                    title: '学习打卡',
+                    meta: '本月已打卡 ${_checked.length} 天',
+                    trailing: IconButton(
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: _load,
+                      tooltip: '刷新',
+                    ),
                   ),
-                ],
+                ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: _buildStats(colorScheme, hasCheckedToday),
                 ),
               ),
