@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../content/import_service.dart';
 import '../data/library_notifier.dart';
 import '../data/library_store.dart';
 import 'bookmarks/bookmarks_page.dart';
@@ -65,6 +66,23 @@ class _RootShellState extends State<RootShell>
     super.dispose();
   }
 
+  Future<void> _importMd(BuildContext context) async {
+    try {
+      final result = await ImportService(widget.store).pickAndImport();
+      if (!context.mounted) return;
+      widget.notifier.bump();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+      if (result.imported > 0) _tabController.animateTo(0);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导入失败：$e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -109,6 +127,11 @@ class _RootShellState extends State<RootShell>
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.file_upload_outlined),
+            tooltip: '导入 Markdown 文件',
+            onPressed: () => _importMd(context),
+          ),
           IconButton(
             icon: const Icon(Icons.search_rounded),
             tooltip: '搜索',

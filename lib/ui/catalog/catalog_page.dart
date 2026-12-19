@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../content/article_index.dart';
+import '../../content/import_service.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
@@ -10,10 +11,12 @@ import '../theme.dart';
 
 class _CatalogData {
   final List<Chapter> chapters;
+  final List<ImportedArticle> imported;
   final ReadProgress? latest;
   final Map<String, bool> read;
   final Map<String, bool> marked;
-  const _CatalogData(this.chapters, this.latest, this.read, this.marked);
+  const _CatalogData(
+      this.chapters, this.imported, this.latest, this.read, this.marked);
 }
 
 class CatalogPage extends StatefulWidget {
@@ -70,6 +73,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
   Future<_CatalogData> _loadData() async {
     final chapters = await loadChapters(bundle: widget.bundle);
+    final imported = await widget.store.importedArticles();
     final latest = await widget.store.latestRead();
     final read = <String, bool>{};
     final marked = <String, bool>{};
@@ -80,7 +84,12 @@ class _CatalogPageState extends State<CatalogPage> {
         marked[a.id] = await widget.store.isBookmarked(a.id);
       }
     }
-    return _CatalogData(chapters, latest, read, marked);
+    for (final a in imported) {
+      final p = await widget.store.getProgress(a.id);
+      read[a.id] = p?.isRead ?? false;
+      marked[a.id] = await widget.store.isBookmarked(a.id);
+    }
+    return _CatalogData(chapters, imported, latest, read, marked);
   }
 
   @override
@@ -99,16 +108,27 @@ class _CatalogPageState extends State<CatalogPage> {
       children: [
         PageHeader(
           title: '目录',
-          meta: '${data.chapters.length} 章 · $totalArticles 篇 · 已读 $readCount',
+          meta: '${data.chapters.length} 章 · $totalArticles 篇'
+              '${data.imported.isEmpty ? '' : ' · 导入 ${data.imported.length} 篇'}'
+              ' · 已读 $readCount',
         ),
         if (data.latest != null)
           _ContinueCard(
             latest: data.latest!,
             chapters: data.chapters,
+            imported: data.imported,
             bundle: widget.bundle,
             store: widget.store,
             notifier: widget.notifier,
           ),
+        _ImportedSection(
+          imported: data.imported,
+          read: data.read,
+          marked: data.marked,
+          bundle: widget.bundle,
+          store: widget.store,
+          notifier: widget.notifier,
+        ),
         // 目录树：章节节点原地展开/收起，不做页面跳转
         for (final c in data.chapters)
           _ChapterCard(
@@ -305,15 +325,251 @@ class _ArticleTile extends StatelessWidget {
   }
 }
 
+/// 我的导入：导入本地 Markdown 文件，列出已导入文章并支持删除。
+class _ImportedSection extends StatelessWidget {
+  final List<ImportedArticle> imported;
+  final Map<String, bool> read;
+  final Map<String, bool> marked;
+  final AssetBundle bundle;
+  final LibraryStore store;
+  final LibraryNotifier notifier;
+  const _ImportedSection({
+    required this.imported,
+    required this.read,
+    required this.marked,
+    required this.bundle,
+    required this.store,
+    required this.notifier,
+  });
+
+  Future<void> _import(BuildContext context) async {
+    try {
+      final result = await ImportService(store).pickAndImport();
+      if (!context.mounted) return;
+      notifier.bump();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导入失败：$e')),
+      );
+    }
+  }
+
+  Future<void> _delete(BuildContext context, ImportedArticle article) async {
+    await store.deleteImportedArticle(article.id);
+    if (!context.mounted) return;
+    notifier.bump();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已删除「${article.title}」')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                margin: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.import_contacts_rounded,
+                  size: 22,
+                  color: cs.onSecondaryContainer,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '我的导入',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    Text(
+                      imported.isEmpty ? '暂无导入文章' : '${imported.length} 篇',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: cs.outline,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: '导入 Markdown 文件',
+                icon: const Icon(Icons.file_upload_outlined),
+                onPressed: () => _import(context),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          if (imported.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(
+                '点击右上角导入本地 .md 文件，即可像内置章节一样阅读、做笔记。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: cs.outline,
+                    ),
+              ),
+            )
+          else
+            for (var i = 0; i < imported.length; i++) ...[
+              Divider(
+                height: 1,
+                indent: 16,
+                color: cs.outlineVariant.withValues(alpha: 0.4),
+              ),
+              _ImportedTile(
+                article: imported[i],
+                isRead: read[imported[i].id] == true,
+                isMarked: marked[imported[i].id] == true,
+                bundle: bundle,
+                store: store,
+                notifier: notifier,
+                onDelete: () => _delete(context, imported[i]),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ImportedTile extends StatelessWidget {
+  final ImportedArticle article;
+  final bool isRead;
+  final bool isMarked;
+  final AssetBundle bundle;
+  final LibraryStore store;
+  final LibraryNotifier notifier;
+  final VoidCallback onDelete;
+  const _ImportedTile({
+    required this.article,
+    required this.isRead,
+    required this.isMarked,
+    required this.bundle,
+    required this.store,
+    required this.notifier,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ReaderPage(
+            article: Article(0, article.title, article.id),
+            bundle: bundle,
+            store: store,
+            notifier: notifier,
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    article.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: isRead
+                              ? cs.onSurface.withValues(alpha: 0.55)
+                              : cs.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    article.fileName,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: cs.outline,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (isRead) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.check_circle, size: 16, color: cs.primary),
+            ],
+            if (isMarked) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.bookmark, size: 16, color: cs.tertiary),
+            ],
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: '删除导入',
+              icon: Icon(Icons.delete_outline, size: 20, color: cs.outline),
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('删除导入文章'),
+                        content: Text('确定删除「${article.title}」吗？相关笔记和书签也会一并删除。'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('取消'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('删除'),
+                          ),
+                        ],
+                      ),
+                    );
+                if (confirmed == true) onDelete();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ContinueCard extends StatelessWidget {
   final ReadProgress latest;
   final List<Chapter> chapters;
+  final List<ImportedArticle> imported;
   final AssetBundle bundle;
   final LibraryStore store;
   final LibraryNotifier notifier;
   const _ContinueCard({
     required this.latest,
     required this.chapters,
+    required this.imported,
     required this.bundle,
     required this.store,
     required this.notifier,
@@ -323,6 +579,11 @@ class _ContinueCard extends StatelessWidget {
     for (final c in chapters) {
       for (final a in c.articles) {
         if (a.id == latest.articleId) return a;
+      }
+    }
+    for (final a in imported) {
+      if (a.id == latest.articleId) {
+        return Article(0, a.title, a.id);
       }
     }
     return null;

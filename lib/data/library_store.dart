@@ -31,6 +31,17 @@ abstract class LibraryStore {
   Future<void> deleteSnippet(int id);
   Future<void> ensureBuiltInSnippets(List<CodeSnippet> builtIns);
 
+  // 导入的 Markdown 文章
+  Future<List<ImportedArticle>> importedArticles();
+  Future<String?> importedContent(String id);
+  Future<ImportedArticle?> findImportedByFileName(String fileName);
+  Future<int> addImportedArticle({
+    required String title,
+    required String fileName,
+    required String content,
+  });
+  Future<void> deleteImportedArticle(String id);
+
   // LeetCode 题目收藏
   Future<List<LeetCodeFavorite>> problemFavorites();
   Future<bool> isProblemFavorited(String url);

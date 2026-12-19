@@ -14,6 +14,7 @@ class FakeLibraryStore implements LibraryStore {
   final Set<String> _checkins = {};
   final List<CodeSnippet> snippetsList = [];
   final Map<String, LeetCodeFavorite> problemFavMap = {};
+  final List<ImportedArticle> importedList = [];
   var noteSeq = 1;
   var snippetSeq = 1;
 
@@ -147,6 +148,49 @@ class FakeLibraryStore implements LibraryStore {
         ));
       }
     }
+  }
+
+  @override
+  Future<List<ImportedArticle>> importedArticles() async =>
+      List.unmodifiable(importedList.reversed);
+
+  @override
+  Future<String?> importedContent(String id) async {
+    for (final a in importedList) {
+      if (a.id == id) return a.content;
+    }
+    return null;
+  }
+
+  @override
+  Future<ImportedArticle?> findImportedByFileName(String fileName) async {
+    for (final a in importedList) {
+      if (a.fileName == fileName) return a;
+    }
+    return null;
+  }
+
+  @override
+  Future<int> addImportedArticle({
+    required String title,
+    required String fileName,
+    required String content,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = '$importedArticleIdPrefix${now}_${fileName.hashCode}';
+    importedList.add(ImportedArticle(
+      id: id,
+      title: title,
+      fileName: fileName,
+      content: content,
+      createdAt: now,
+    ));
+    return importedList.length;
+  }
+
+  @override
+  Future<void> deleteImportedArticle(String id) async {
+    importedList.removeWhere((a) => a.id == id);
   }
 
   @override

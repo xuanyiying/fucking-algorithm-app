@@ -13,7 +13,7 @@ class SqfliteLibraryStore implements LibraryStore {
   @override
   Future<void> init() async {
     final options = OpenDatabaseOptions(
-        version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 5, onCreate: _onCreate, onUpgrade: _onUpgrade);
     _db = inMemory
         ? await databaseFactory.openDatabase(inMemoryDatabasePath,
             options: options)
@@ -64,6 +64,14 @@ class SqfliteLibraryStore implements LibraryStore {
         label TEXT NOT NULL,
         created_at INTEGER NOT NULL
       )''');
+    await db.execute('''
+      CREATE TABLE imported_articles (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )''');
   }
 
   Future<void> _onUpgrade(Database db, int old, int newV) async {
@@ -91,6 +99,16 @@ class SqfliteLibraryStore implements LibraryStore {
         CREATE TABLE problem_favorites (
           url TEXT PRIMARY KEY,
           label TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )''');
+    }
+    if (old < 5) {
+      await db.execute('''
+        CREATE TABLE imported_articles (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          content TEXT NOT NULL,
           created_at INTEGER NOT NULL
         )''');
     }
@@ -317,6 +335,75 @@ class SqfliteLibraryStore implements LibraryStore {
         });
       }
     }
+  }
+
+  @override
+  Future<List<ImportedArticle>> importedArticles() async {
+    if (_db == null) return const [];
+    final rows =
+        await _d.query('imported_articles', orderBy: 'created_at DESC');
+    return rows
+        .map((r) => ImportedArticle(
+              id: r['id'] as String,
+              title: r['title'] as String,
+              fileName: r['file_name'] as String,
+              content: r['content'] as String,
+              createdAt: r['created_at'] as int,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<String?> importedContent(String id) async {
+    if (_db == null) return null;
+    final rows = await _d.query('imported_articles',
+        columns: ['content'], where: 'id = ?', whereArgs: [id], limit: 1);
+    if (rows.isEmpty) return null;
+    return rows.first['content'] as String;
+  }
+
+  @override
+  Future<ImportedArticle?> findImportedByFileName(String fileName) async {
+    if (_db == null) return null;
+    final rows = await _d.query('imported_articles',
+        where: 'file_name = ?', whereArgs: [fileName], limit: 1);
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    return ImportedArticle(
+      id: r['id'] as String,
+      title: r['title'] as String,
+      fileName: r['file_name'] as String,
+      content: r['content'] as String,
+      createdAt: r['created_at'] as int,
+    );
+  }
+
+  @override
+  Future<int> addImportedArticle({
+    required String title,
+    required String fileName,
+    required String content,
+  }) async {
+    if (_db == null) return -1;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return await _d.insert('imported_articles', {
+      'id': '$importedArticleIdPrefix${now}_${fileName.hashCode}',
+      'title': title,
+      'file_name': fileName,
+      'content': content,
+      'created_at': now,
+    });
+  }
+
+  @override
+  Future<void> deleteImportedArticle(String id) async {
+    if (_db == null) return;
+    final batch = _d.batch();
+    batch.delete('imported_articles', where: 'id = ?', whereArgs: [id]);
+    batch.delete('progress', where: 'article_id = ?', whereArgs: [id]);
+    batch.delete('bookmarks', where: 'article_id = ?', whereArgs: [id]);
+    batch.delete('notes', where: 'article_id = ?', whereArgs: [id]);
+    await batch.commit(noResult: true);
   }
 
   @override

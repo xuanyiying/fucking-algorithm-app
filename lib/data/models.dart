@@ -40,6 +40,25 @@ class CodeSnippet {
   });
 }
 
+/// 导入文章 id 的统一前缀，用于区分内置文章与用户导入文章
+const String importedArticleIdPrefix = 'imported:';
+
+/// 用户导入的 Markdown 文章
+class ImportedArticle {
+  final String id; // 'imported:<uid>'
+  final String title;
+  final String fileName; // 原文件名，用于去重展示
+  final String content; // Markdown 正文
+  final int createdAt;
+  const ImportedArticle({
+    required this.id,
+    required this.title,
+    required this.fileName,
+    required this.content,
+    required this.createdAt,
+  });
+}
+
 /// 收藏的 LeetCode 题目
 class LeetCodeFavorite {
   final String url;

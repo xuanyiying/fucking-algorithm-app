@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../content/article_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
+import '../../data/models.dart';
 import '../leetcode/problem_favorites_page.dart';
 import '../leetcode/problem_list.dart';
 import '../reader/reader_page.dart';
@@ -38,6 +39,7 @@ class _SearchPageState extends State<SearchPage> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   List<Chapter> _chapters = const [];
+  List<ImportedArticle> _imported = const [];
   List<_SearchHit> _hits = const [];
   bool _searching = false;
   var _scope = _SearchScope.articles;
@@ -55,9 +57,15 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<void> _loadChapters() async {
-    final chapters = await loadChapters(bundle: widget.bundle);
+    final results = await Future.wait([
+      loadChapters(bundle: widget.bundle),
+      widget.store.importedArticles(),
+    ]);
     if (!mounted) return;
-    setState(() => _chapters = chapters);
+    setState(() {
+      _chapters = results[0] as List<Chapter>;
+      _imported = results[1] as List<ImportedArticle>;
+    });
   }
 
   Future<void> _search(String query) async {
@@ -106,6 +114,26 @@ class _SearchPageState extends State<SearchPage> {
         } catch (_) {
           // 忽略加载失败
         }
+      }
+    }
+
+    // 导入的文章同样参与标题与正文搜索
+    for (final imported in _imported) {
+      final article = Article(0, imported.title, imported.id);
+      final titleMatch = imported.title.toLowerCase().contains(lowerQ);
+      if (titleMatch) {
+        hits.add(_SearchHit(article: article, titleMatch: true));
+        continue;
+      }
+      final mdLower = imported.content.toLowerCase();
+      final count = _countOccurrences(mdLower, lowerQ);
+      if (count > 0) {
+        hits.add(_SearchHit(
+          article: article,
+          titleMatch: false,
+          snippet: _extractSnippet(imported.content, q),
+          matchCount: count,
+        ));
       }
     }
 

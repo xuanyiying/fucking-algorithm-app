@@ -4,6 +4,7 @@ import '../../content/article_index.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../notes/markdown_note_view.dart';
 import '../page_header.dart';
 import '../reader/reader_page.dart';
 
@@ -80,13 +81,17 @@ class _BookmarksPageState extends State<BookmarksPage> {
     }
     final cs = Theme.of(context).colorScheme;
     final chapters = data[0] as List<Chapter>;
+    final imported = data[2] as List<ImportedArticle>;
     final marks = data[1] as List<Bookmark>;
-    final notes = data[2] as List<Note>;
+    final notes = data[3] as List<Note>;
     Article? find(String id) {
       for (final c in chapters) {
         for (final a in c.articles) {
           if (a.id == id) return a;
         }
+      }
+      for (final a in imported) {
+        if (a.id == id) return Article(0, a.title, a.id);
       }
       return null;
     }
@@ -130,6 +135,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
   Future<List<dynamic>> _loadAll() => Future.wait([
     loadChapters(bundle: widget.bundle),
     widget.store.bookmarks(),
+    widget.store.importedArticles(),
     () async {
       final marks = await widget.store.bookmarks();
       final all = <Note>[];
@@ -263,14 +269,9 @@ class _NoteTile extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  note.content,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    height: 1.45,
-                    color: cs.onSurfaceVariant,
-                  ),
+                child: MarkdownNoteView(
+                  content: note.content,
+                  maxHeight: 110,
                 ),
               ),
               IconButton(

@@ -11,6 +11,7 @@ import '../../content/built_in_snippets.dart';
 import '../../data/library_notifier.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../notes/markdown_note_view.dart';
 
 /// 支持的代码语言过滤选项
 enum CodeLangFilter {
@@ -131,7 +132,10 @@ class ReaderPageState extends State<ReaderPage> {
   }
 
   Future<void> _load() async {
-    final md = await loadArticleMd(widget.article.id, bundle: widget.bundle);
+    final md = widget.article.id.startsWith(importedArticleIdPrefix)
+        ? await widget.store.importedContent(widget.article.id) ??
+            '# 内容不可用\n\n这篇导入文章已被删除，请从目录中重新导入。'
+        : await loadArticleMd(widget.article.id, bundle: widget.bundle);
     final saved = await widget.store.getProgress(widget.article.id);
     final bookmarked = await widget.store.isBookmarked(widget.article.id);
     if (!mounted) return;
@@ -650,6 +654,7 @@ class _NotesSheet extends StatefulWidget {
 class _NotesSheetState extends State<_NotesSheet> {
   final _controller = TextEditingController();
   List<Note> _notes = const [];
+  bool _preview = false;
 
   @override
   void initState() {
@@ -686,14 +691,17 @@ class _NotesSheetState extends State<_NotesSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          left: 16,
-          right: 16,
-          top: 16),
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: 16,
+        right: 16,
+        top: 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
             child: _notes.isEmpty
@@ -703,24 +711,71 @@ class _NotesSheetState extends State<_NotesSheet> {
                     shrinkWrap: true,
                     children: [
                       for (final n in _notes)
-                        ListTile(
-                          title: Text(n.content),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () => _delete(n),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                    child: MarkdownNoteView(content: n.content)),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline, size: 20),
+                                  tooltip: '删除笔记',
+                                  onPressed: () => _delete(n),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                     ],
                   ),
           ),
-          Row(children: [
-            Expanded(
-                child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(hintText: '记点什么…'),
-                    autofocus: true)),
-            TextButton(onPressed: _save, child: const Text('保存')),
-          ]),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              IconButton(
+                tooltip: _preview ? '返回编辑' : '预览 Markdown',
+                icon: Icon(_preview
+                    ? Icons.edit_outlined
+                    : Icons.visibility_outlined),
+                onPressed: () => setState(() => _preview = !_preview),
+              ),
+              Expanded(
+                child: _preview
+                    ? Container(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: cs.outlineVariant),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: MarkdownNoteView(
+                          content: _controller.text.isEmpty
+                              ? '（空）'
+                              : _controller.text,
+                        ),
+                      )
+                    : TextField(
+                        controller: _controller,
+                        decoration: const InputDecoration(
+                          hintText: '记点什么… 支持 Markdown',
+                          border: OutlineInputBorder(),
+                        ),
+                        maxLines: null,
+                        autofocus: true,
+                      ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(onPressed: _save, child: const Text('保存')),
+            ],
+          ),
         ],
       ),
     );
