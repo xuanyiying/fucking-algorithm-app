@@ -93,7 +93,10 @@ class Solution {
 
 ```go
 func strStr(haystack string, needle string) int {
-	n, m := len(haystack), len(needle)
+	// 转成 []rune 按字符而不是按字节处理，保证返回的是字符下标
+	h := []rune(haystack)
+	p := []rune(needle)
+	n, m := len(h), len(p)
 	if m > n {
 		return -1
 	}
@@ -106,19 +109,19 @@ func strStr(haystack string, needle string) int {
 
 	var hh, hn int
 	for i := 0; i < m; i++ {
-		hh = (hh*base + int(haystack[i])) % mod
-		hn = (hn*base + int(needle[i])) % mod
+		hh = (hh*base + int(h[i])) % mod
+		hn = (hn*base + int(p[i])) % mod
 	}
-	if hh == hn && haystack[:m] == needle {
+	if hh == hn && string(h[:m]) == needle {
 		return 0
 	}
 
 	for i := m; i < n; i++ {
 		// 移除窗口左侧字符，再加入右侧新字符
-		hh = (hh - int(haystack[i-m])*high%mod + mod) % mod
-		hh = (hh*base + int(haystack[i])) % mod
+		hh = (hh - int(h[i-m])*high%mod + mod) % mod
+		hh = (hh*base + int(h[i])) % mod
 		// 哈希相同还要逐字符校验，排除冲突
-		if hh == hn && haystack[i-m+1:i+1] == needle {
+		if hh == hn && string(h[i-m+1:i+1]) == needle {
 			return i - m + 1
 		}
 	}

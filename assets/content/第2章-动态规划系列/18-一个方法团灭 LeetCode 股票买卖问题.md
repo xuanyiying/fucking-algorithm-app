@@ -22,7 +22,7 @@
 先随便抽出一道题，看看别人的解法：
 
 ```cpp
-int maxProfit(int[] prices) {
+int maxProfit(vector<int>& prices) {
     if(prices.empty()) return 0;
     int s1 = -prices[0], s2 = INT_MIN, s3 = INT_MIN, s4 = INT_MIN;
 
@@ -240,7 +240,7 @@ int maxProfit_k_1(int[] prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_1(int[] prices) {
+int maxProfit_k_1_opt(int[] prices) {
     int n = prices.length;
     // base case: dp[-1][0] = 0, dp[-1][1] = -infinity
     int dp_i_0 = 0, dp_i_1 = Integer.MIN_VALUE;
@@ -255,6 +255,10 @@ int maxProfit_k_1(int[] prices) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 原始版本
 func maxProfit_k_1(prices []int) int {
     n := len(prices)
@@ -271,7 +275,7 @@ func maxProfit_k_1(prices []int) int {
 }
 
 // 空间复杂度优化版本
-func maxProfit_k_1(prices []int) int {
+func maxProfit_k_1_opt(prices []int) int {
     n := len(prices)
     // base case: dp[-1][0] = 0, dp[-1][1] = -infinity
     dp_i_0, dp_i_1 := 0, math.MinInt32
@@ -302,7 +306,7 @@ var maxProfit_k_1 = function(prices) {
 };
 
 // 空间复杂度优化版本
-var maxProfit_k_1 = function(prices) {
+var maxProfit_k_1_opt = function(prices) {
     const n = prices.length;
     // base case: dp[-1][0] = 0, dp[-1][1] = -infinity
     let dp_i_0 = 0, dp_i_1 = -Infinity;
@@ -333,7 +337,7 @@ int maxProfit_k_1(vector<int>& prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_1(vector<int>& prices) {
+int maxProfit_k_1_opt(vector<int>& prices) {
     int n = prices.size();
     // base case: dp[-1][0] = 0, dp[-1][1] = -infinity
     int dp_i_0 = 0, dp_i_1 = INT_MIN;
@@ -385,7 +389,7 @@ int maxProfit_k_inf(int[] prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_inf(int[] prices) {
+int maxProfit_k_inf_opt(int[] prices) {
     int n = prices.length;
     int dp_i_0 = 0, dp_i_1 = Integer.MIN_VALUE;
     for (int i = 0; i < n; i++) {
@@ -398,6 +402,10 @@ int maxProfit_k_inf(int[] prices) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 原始版本
 func maxProfit_k_inf(prices []int) int {
     n := len(prices)
@@ -413,7 +421,7 @@ func maxProfit_k_inf(prices []int) int {
 }
 
 // 空间复杂度优化版本
-func maxProfit_k_inf(prices []int) int {
+func maxProfit_k_inf_opt(prices []int) int {
     n := len(prices)
     dp_i_0, dp_i_1 := 0, math.MinInt32
     for i := 0; i < n; i++ {
@@ -441,7 +449,7 @@ var maxProfit_k_inf = function(prices) {
 };
 
 // 空间复杂度优化版本
-var maxProfit_k_inf = function(prices) {
+var maxProfit_k_inf_opt = function(prices) {
     const n = prices.length;
     let dp_i_0 = 0, dp_i_1 = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -469,7 +477,7 @@ int maxProfit_k_inf(vector<int>& prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_inf(vector<int>& prices) {
+int maxProfit_k_inf_opt(vector<int>& prices) {
     int n = prices.size();
     int dp_i_0 = 0, dp_i_1 = INT_MIN;
     for (int i = 0; i < n; i++) {
@@ -515,7 +523,7 @@ int maxProfit_with_cool(int[] prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_with_cool(int[] prices) {
+int maxProfit_with_cool_opt(int[] prices) {
     int n = prices.length;
     int dp_i_0 = 0, dp_i_1 = Integer.MIN_VALUE;
     // 代表 dp[i-2][0]
@@ -531,6 +539,10 @@ int maxProfit_with_cool(int[] prices) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 原始版本
 func maxProfit_with_cool(prices []int) int {
     n := len(prices)
@@ -550,7 +562,7 @@ func maxProfit_with_cool(prices []int) int {
 }
 
 // 空间复杂度优化版本
-func maxProfit_with_cool(prices []int) int {
+func maxProfit_with_cool_opt(prices []int) int {
     n := len(prices)
     dp_i_0, dp_i_1 := 0, math.MinInt32
     // 代表 dp[i-2][0]
@@ -585,7 +597,7 @@ var maxProfit_with_cool = function(prices) {
 };
 
 // 空间复杂度优化版本
-var maxProfit_with_cool = function(prices) {
+var maxProfit_with_cool_opt = function(prices) {
     const n = prices.length;
     let dp_i_0 = 0, dp_i_1 = -Infinity;
     // 代表 dp[i-2][0]
@@ -620,7 +632,7 @@ int maxProfit_with_cool(vector<int>& prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_with_cool(vector<int>& prices) {
+int maxProfit_with_cool_opt(vector<int>& prices) {
     int n = prices.size();
     int dp_i_0 = 0, dp_i_1 = INT_MIN;
     // 代表 dp[i-2][0]
@@ -670,7 +682,7 @@ int maxProfit_with_fee(int[] prices, int fee) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_with_fee(int[] prices, int fee) {
+int maxProfit_with_fee_opt(int[] prices, int fee) {
     int n = prices.length;
     int dp_i_0 = 0, dp_i_1 = Integer.MIN_VALUE;
     for (int i = 0; i < n; i++) {
@@ -683,6 +695,10 @@ int maxProfit_with_fee(int[] prices, int fee) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 原始版本
 func maxProfit_with_fee(prices []int, fee int) int {
     n := len(prices)
@@ -698,7 +714,7 @@ func maxProfit_with_fee(prices []int, fee int) int {
 }
 
 // 空间复杂度优化版本
-func maxProfit_with_fee(prices []int, fee int) int {
+func maxProfit_with_fee_opt(prices []int, fee int) int {
     n := len(prices)
     dp_i_0, dp_i_1 := 0, math.MinInt32
     for i := 0; i < n; i++ {
@@ -726,7 +742,7 @@ var maxProfit_with_fee = function(prices, fee) {
 };
 
 // 空间复杂度优化版本
-var maxProfit_with_fee = function(prices, fee) {
+var maxProfit_with_fee_opt = function(prices, fee) {
     const n = prices.length;
     let dp_i_0 = 0, dp_i_1 = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -754,7 +770,7 @@ int maxProfit_with_fee(vector<int>& prices, int fee) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_with_fee(vector<int>& prices, int fee) {
+int maxProfit_with_fee_opt(vector<int>& prices, int fee) {
     int n = prices.size();
     int dp_i_0 = 0, dp_i_1 = INT_MIN;
     for (int i = 0; i < n; i++) {
@@ -838,7 +854,7 @@ int maxProfit_k_2(int[] prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_2(int[] prices) {
+int maxProfit_k_2_opt(int[] prices) {
     // base case
     int dp_i10 = 0, dp_i11 = Integer.MIN_VALUE;
     int dp_i20 = 0, dp_i21 = Integer.MIN_VALUE;
@@ -853,6 +869,10 @@ int maxProfit_k_2(int[] prices) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 原始版本
 func maxProfit_k_2(prices []int) int {
     max_k, n := 2, len(prices)
@@ -877,7 +897,7 @@ func maxProfit_k_2(prices []int) int {
 }
 
 // 空间复杂度优化版本
-func maxProfit_k_2(prices []int) int {
+func maxProfit_k_2_opt(prices []int) int {
     // base case
     dp_i10, dp_i11 := 0, math.MinInt32
     dp_i20, dp_i21 := 0, math.MinInt32
@@ -913,7 +933,7 @@ int maxProfit_k_2(vector<int>& prices) {
 }
 
 // 空间复杂度优化版本
-int maxProfit_k_2(vector<int>& prices) {
+int maxProfit_k_2_opt(vector<int>& prices) {
     // base case
     int dp_i10 = 0, dp_i11 = INT_MIN;
     int dp_i20 = 0, dp_i21 = INT_MIN;
@@ -982,6 +1002,10 @@ int maxProfit_k_any(int max_k, int[] prices) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 func maxProfit_k_any(max_k int, prices []int) int {
     n := len(prices)
     if n <= 0 {

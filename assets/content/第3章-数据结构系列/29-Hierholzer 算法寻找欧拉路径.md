@@ -152,6 +152,10 @@ class Solution {
 ```
 
 ```go
+import (
+	"container/heap"
+)
+
 func findItinerary(tickets [][]string) []string {
     graph := make(map[string]*minHeap)
     for _, t := range tickets {
