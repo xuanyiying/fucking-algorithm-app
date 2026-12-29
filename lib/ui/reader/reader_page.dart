@@ -121,6 +121,14 @@ class ReaderPageState extends State<ReaderPage> {
         LinkConfig(
             onTap: (url) =>
                 launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)),
+        // markdown_widget 默认按内容固有宽度排版表格，宽表格会超出屏幕被裁掉；
+        // 包一层横向滚动，保证所有列都能看到
+        TableConfig(
+          wrapper: (child) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: child,
+          ),
+        ),
       ]);
 
   @override
