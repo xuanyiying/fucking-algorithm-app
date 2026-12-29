@@ -107,6 +107,10 @@ class UF {
 ```
 
 ```go
+import (
+	"sort"
+)
+
 type UF struct {
 	parent []int
 	size   []int

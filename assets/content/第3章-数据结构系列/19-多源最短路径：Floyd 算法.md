@@ -80,7 +80,10 @@ int[][] dist = floyd(graph);
 for (int k = 0; k < n; k++) {
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < n; j++) {
-            dp[i][j] = Math.min(dp[i][j], dp[i][k] + dp[k][j]);
+            // 防止 dp[i][k] + dp[k][j] 溢出
+            if (dp[i][k] != Integer.MAX_VALUE && dp[k][j] != Integer.MAX_VALUE) {
+                dp[i][j] = Math.min(dp[i][j], dp[i][k] + dp[k][j]);
+            }
         }
     }
 }
@@ -217,6 +220,10 @@ int[][] floyd(int[][] weight) {
 ```
 
 ```go
+import (
+	"math"
+)
+
 // 输入邻接矩阵 weight，math.MaxInt32 表示两点之间没有直接边
 func floyd(weight [][]int) [][]int {
     n := len(weight)
@@ -325,6 +332,10 @@ class Solution {
 ```
 
 ```go
+import (
+	"math"
+)
+
 func findTheCity(n int, edges [][]int, distanceThreshold int) int {
     // 用 MaxInt32 / 2 表示无穷，相加不会溢出
     const inf = math.MaxInt32 / 2

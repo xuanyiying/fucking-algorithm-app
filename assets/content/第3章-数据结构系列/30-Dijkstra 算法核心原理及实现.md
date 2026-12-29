@@ -64,6 +64,11 @@ int[] dijkstra(List<int[]>[] graph, int start) {
 ```
 
 ```go
+import (
+	"container/heap"
+	"math"
+)
+
 type State struct {
     id   int
     dist int
@@ -232,6 +237,11 @@ class Solution {
 ```
 
 ```go
+import (
+	"container/heap"
+	"math"
+)
+
 type State struct {
     id   int
     dist int
