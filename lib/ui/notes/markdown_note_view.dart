@@ -24,6 +24,13 @@ class _MarkdownNoteViewState extends State<MarkdownNoteView> {
 
   static final _config = MarkdownConfig(configs: [
     PreConfig(theme: a11yLightTheme),
+    // 笔记里的宽表格同样允许横向滚动，避免超出容器被裁剪
+    TableConfig(
+      wrapper: (child) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: child,
+      ),
+    ),
   ]);
 
   @override
